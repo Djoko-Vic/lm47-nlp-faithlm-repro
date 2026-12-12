@@ -1,0 +1,22 @@
+# Core configuration, utilities & testing (pinned initial versions — lock with `pip freeze` at M1)
+PyYAML==6.0.2
+numpy==1.26.4
+tqdm==4.67.1
+pytest==8.3.4
+
+# Datasets & Hugging Face stack
+# NOTE: Pin datasets<3.0.0 so legacy dataset scripts (e.g. THUDM/LongBench) remain loadable.
+# NOTE: transformers>=4.51.0 is required for Qwen/Qwen3-8B support.
+datasets==2.21.0
+transformers==4.51.3
+accelerate==1.6.0
+sentencepiece==0.2.0
+protobuf==5.28.3
+
+# Optional / GPU & evaluation dependencies (uncomment or install per hardware at M1/M6)
+# torch==2.5.1
+# bitsandbytes==0.44.1
+# scikit-learn==1.5.2
+# matplotlib==3.9.2
+# openai==1.57.0
+# anthropic==0.40.0

@@ -1,0 +1,25 @@
+# Default FaithLM experiment configuration (aligned with AGENTS.md Section 5 & 7)
+dataset: ecqa
+idx_start: 0
+idx_end: 500
+
+# Model identifiers (Qwen3-8B MUST run with enable_thinking=False; 4-bit NF4 on T4 16GB)
+target_model: lmsys/vicuna-7b-v1.5
+explainer_model: Qwen/Qwen3-8B
+hint_model: Qwen/Qwen3-8B
+
+# Optimization & evaluation settings (Paper Table 2 defaults)
+steps: 20
+stop_rule: paper          # paper | code | none
+score_mode: flip          # flip | prob_diff
+target_temperature: 0.7   # 0.7 (ECQA/COPA) | 0.5 (TriviaQA-Long)
+explainer_temperature: 0.9
+explainer_top_p: 0.9
+
+# Reproducibility & I/O
+seed: 42
+output_dir: results/raw
+
+# Improvement hooks (verification/improvement teammate — default OFF for reproduction)
+use_hint_filter: false
+separate_hint_model: false

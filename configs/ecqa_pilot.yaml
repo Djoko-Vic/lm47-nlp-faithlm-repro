@@ -1,0 +1,22 @@
+# Pilot configuration for ECQA (first 50 samples; also used with --mock for G1 smoke test)
+dataset: ecqa
+idx_start: 0
+idx_end: 50
+
+# Qwen/Qwen3-8B MUST run with enable_thinking=False (4-bit NF4 on Colab T4 16GB)
+target_model: lmsys/vicuna-7b-v1.5
+explainer_model: Qwen/Qwen3-8B
+hint_model: Qwen/Qwen3-8B
+
+steps: 20
+stop_rule: paper
+score_mode: flip
+target_temperature: 0.7
+explainer_temperature: 0.9
+explainer_top_p: 0.9
+
+seed: 42
+output_dir: results/raw
+
+use_hint_filter: false
+separate_hint_model: false
