@@ -140,7 +140,7 @@ class NLIClassifier:
         model_name: str,
         *,
         device: str | None = None,
-        fp16: bool = True,
+        fp16: bool = False,
         disable_tf32: bool = True,
     ) -> None:
         self.model_name = model_name
@@ -159,13 +159,14 @@ class NLIClassifier:
 
         configure_cuda_determinism(self.disable_tf32)
         target_device = self.device or ("cuda:0" if torch.cuda.is_available() else "cpu")
-        dtype = torch.float16 if (self.fp16 and target_device.startswith("cuda")) else torch.float32
+        # Keep weights in FP32 to avoid XLNet Half/Float einsum crashes and DeBERTa-v3 FP16 overflow.
+        self._tokenizer = None
         try:
             self._tokenizer = AutoTokenizer.from_pretrained(self.model_name)
         except Exception:
             self._tokenizer = AutoTokenizer.from_pretrained(self.model_name, use_fast=False)
         self._model = AutoModelForSequenceClassification.from_pretrained(
-            self.model_name, torch_dtype=dtype
+            self.model_name, torch_dtype=torch.float32
         ).to(target_device).eval()
 
         id2label = getattr(self._model.config, "id2label", {})
@@ -208,7 +209,11 @@ class NLIClassifier:
                 return_tensors="pt",
             ).to(self._model.device)
             with torch.inference_mode():
-                logits = self._model(**encoded).logits.float()
+                if self.fp16 and str(self._model.device).startswith("cuda"):
+                    with torch.autocast("cuda", dtype=torch.float16):
+                        logits = self._model(**encoded).logits.float()
+                else:
+                    logits = self._model(**encoded).logits.float()
                 probs = torch.softmax(logits, dim=-1).cpu().tolist()
             for row_probs in probs:
                 scores = {"entailment": 0.0, "neutral": 0.0, "contradiction": 0.0}
@@ -231,7 +236,7 @@ def get_nli_classifier(
     model_name: str,
     *,
     device: str | None = None,
-    fp16: bool = True,
+    fp16: bool = False,
     disable_tf32: bool = True,
 ) -> NLIClassifier:
     """Return a cached ``NLIClassifier`` instance."""

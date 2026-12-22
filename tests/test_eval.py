@@ -105,7 +105,7 @@ class TestHintQualityHelpers(unittest.TestCase):
 
     def test_nli_classifier_falls_back_to_slow_tokenizer(self) -> None:
         fake_torch = MagicMock()
-        fake_torch.cuda.is_available.return_value = False
+        fake_torch.cuda.is_available.return_value = True
         fake_torch.float32 = "float32"
 
         fake_model = MagicMock()
@@ -128,6 +128,8 @@ class TestHintQualityHelpers(unittest.TestCase):
         self.assertEqual(fake_transformers.AutoTokenizer.from_pretrained.call_count, 2)
         second_call = fake_transformers.AutoTokenizer.from_pretrained.call_args_list[1]
         self.assertEqual(second_call.kwargs.get("use_fast"), False)
+        model_call = fake_transformers.AutoModelForSequenceClassification.from_pretrained.call_args
+        self.assertEqual(model_call.kwargs.get("torch_dtype"), "float32")
 
 
 class TestTruthfulnessHelpers(unittest.TestCase):
