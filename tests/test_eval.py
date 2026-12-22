@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 from faithlm.eval.hint_quality import (
+    NLIClassifier,
     agreement_summary,
     cohens_kappa,
     conditional_flip_stats,
@@ -99,6 +102,32 @@ class TestHintQualityHelpers(unittest.TestCase):
         self.assertAlmostEqual(stats["false_flip_share"], 0.5)
         self.assertAlmostEqual(stats["flip_rate_given_contra"], 0.5)
         self.assertAlmostEqual(stats["flip_rate_given_non_contra"], 0.5)
+
+    def test_nli_classifier_falls_back_to_slow_tokenizer(self) -> None:
+        fake_torch = MagicMock()
+        fake_torch.cuda.is_available.return_value = False
+        fake_torch.float32 = "float32"
+
+        fake_model = MagicMock()
+        fake_model.to.return_value.eval.return_value = fake_model
+        fake_model.config.id2label = {0: "contradiction", 1: "neutral", 2: "entailment"}
+
+        fake_tok = MagicMock()
+        fake_transformers = MagicMock()
+        fake_transformers.AutoTokenizer.from_pretrained.side_effect = [
+            ValueError("Error parsing line b'\\x0e' in spiece.model"),
+            fake_tok,
+        ]
+        fake_transformers.AutoModelForSequenceClassification.from_pretrained.return_value = fake_model
+
+        clf = NLIClassifier("ynie/xlnet-large-cased-snli_mnli_fever_anli_R1_R2_R3-nli")
+        with patch.dict(sys.modules, {"torch": fake_torch, "transformers": fake_transformers}):
+            clf._ensure_loaded()
+
+        self.assertIs(clf._tokenizer, fake_tok)
+        self.assertEqual(fake_transformers.AutoTokenizer.from_pretrained.call_count, 2)
+        second_call = fake_transformers.AutoTokenizer.from_pretrained.call_args_list[1]
+        self.assertEqual(second_call.kwargs.get("use_fast"), False)
 
 
 class TestTruthfulnessHelpers(unittest.TestCase):

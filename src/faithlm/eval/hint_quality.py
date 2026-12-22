@@ -160,7 +160,10 @@ class NLIClassifier:
         configure_cuda_determinism(self.disable_tf32)
         target_device = self.device or ("cuda:0" if torch.cuda.is_available() else "cpu")
         dtype = torch.float16 if (self.fp16 and target_device.startswith("cuda")) else torch.float32
-        self._tokenizer = AutoTokenizer.from_pretrained(self.model_name)
+        try:
+            self._tokenizer = AutoTokenizer.from_pretrained(self.model_name)
+        except Exception:
+            self._tokenizer = AutoTokenizer.from_pretrained(self.model_name, use_fast=False)
         self._model = AutoModelForSequenceClassification.from_pretrained(
             self.model_name, torch_dtype=dtype
         ).to(target_device).eval()
