@@ -167,7 +167,10 @@ def load_dataset_records(
         ds = load_dataset("pkavumba/balanced-copa")[split or "test"]
         records = format_copa_records(ds, dataset_name="copa")
     elif dataset == "xcopa":
-        ds = load_dataset("xcopa", xcopa_lang)[split or "test"]
+        try:
+            ds = load_dataset("cambridgeltl/xcopa", xcopa_lang)[split or "test"]
+        except Exception:
+            ds = load_dataset("xcopa", xcopa_lang)[split or "test"]
         records = format_xcopa_records(ds, lang=xcopa_lang)
     elif dataset == "social":
         ds = load_dataset("tasksource/bigbench", "social_iqa")[split or "validation"]

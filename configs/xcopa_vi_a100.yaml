@@ -1,4 +1,4 @@
-# Vietnamese Bonus: XCOPA-vi baseline on A100 (Qwen3-4B target + Qwen3-8B English explainer)
+# Vietnamese Bonus: XCOPA-vi baseline on Colab T4 / GPU (Qwen3-4B target + Qwen3-8B English explainer)
 dataset: xcopa
 idx_start: 0
 idx_end: 20

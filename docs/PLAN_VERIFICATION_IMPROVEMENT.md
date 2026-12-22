@@ -2,9 +2,9 @@
 
 **Người phụ trách:** Hoàng (Bên kiểm chứng và cải tiến)  
 **Cơ sở đầu vào:** Gói bàn giao tái hiện v3 của Gia Bảo (commit `6f889df`, [HANDOFF_HOANG.md](HANDOFF_HOANG.md), [RESULTS_DRAFT_EN.md](RESULTS_DRAFT_EN.md), log thô tại `results/comparison_20_b0587dab44bf/`) và quy định môn học (`LM-code_requirements.pdf`).  
-**Môi trường chạy của Hoàng:** Google Colab **A100** (40/80 GB VRAM).  
+**Môi trường chạy của Hoàng:** Google Colab **T4** (16 GB VRAM — cùng GPU Tesla T4 với đường chuẩn của Gia Bảo).  
 **Hạn nộp đồ án:** `31/12/2026` (còn 9 ngày).  
-**Trạng thái:** `v3 — ĐÃ CHỐT (22/12/2026)`
+**Trạng thái:** `v4 — ĐÃ CHỐT TRÊN COLAB T4 (22/12/2026)`
 
 ---
 
@@ -32,16 +32,14 @@
 
 ---
 
-## 2. Mục tiêu, Bảo đảm tính khách quan trên A100 & Ràng buộc đề bài
+## 2. Mục tiêu, Tính khách quan trên Colab T4 & Ràng buộc đề bài
 
-### 2.1. Bảo đảm 100% tính khách quan khi Hoàng chạy Colab A100 (khác T4 của Bảo)
-- **Vì sao cần kiểm soát khác biệt GPU?** A100 (Ampere `sm_80`) mặc định bật **TF32** (`allow_tf32=True`) còn T4 (Turing `sm_75`) không có TF32; sai số dấu phẩy động rất nhỏ giữa hai kiến trúc CUDA đôi khi có thể làm đổi 1 token ở biên và lan truyền qua 20 bước.
-- **Quy trình đảm bảo khách quan tuyệt đối:**
-  1. Giữ nguyên 100% checkpoint (`Phi-2 810d367`, `Qwen3-8B b968826`), lượng tử hóa NF4 (`fp32` compute cho Phi-2, `fp16` compute cho Qwen3-8B), seed (`42, 43, 44`), parser v3 và 40 câu đóng băng (`data/benchmark500.jsonl`, `idx 0..19`).
-  2. Tắt TF32 (`torch.backends.cuda.matmul.allow_tf32 = False`, `torch.backends.cudnn.allow_tf32 = False`) để bám sát FP32 của T4.
-  3. **Chạy lại 6 lượt baseline FaithLM gốc (20 ECQA + 20 COPA × 3 seed) trên chính A100** (~35–45 phút tổng cộng trên A100):
-     - **Kiểm chứng chéo (cross-GPU reproducibility):** đối chiếu trực tiếp kết quả T4 của Bảo với A100 của Hoàng.
-     - **So sánh cùng phần cứng:** mọi đối chiếu **Baseline vs. Cải tiến B1 vs. Cải tiến B2** đều nằm trên cùng A100 (công bằng cả về điểm số lẫn thời gian chạy).
+### 2.1. Chạy cùng GPU Tesla T4 với Gia Bảo — không cần chạy lại baseline
+- Vì Hoàng chạy trên **đúng cùng kiến trúc GPU Google Colab Tesla T4 (16 GB VRAM)** như gói bàn giao v3 của Bảo, **không cần chạy lại 6 lượt baseline FaithLM gốc** (tiết kiệm ~3,5 giờ GPU T4 mà vẫn đảm bảo so sánh cùng phần cứng, cùng checkpoint `Phi-2 810d367` + `Qwen3-8B b968826`, cùng lượng tử hóa NF4, cùng seed `42, 43, 44`, cùng parser v3 và cùng 40 câu đóng băng).
+- **Quản lý VRAM trên T4 (16 GB):**
+  - **Phần A (`eval_hint_quality.py`, `eval_truthfulness.py`):** tự động giải phóng cache (`_release_cuda_cache()`) giữa từng mô hình NLI và trước khi nạp `Qwen/Qwen3-8B` judge → đỉnh VRAM chỉ ~6–7 GB.
+  - **Cải tiến B1 (`use_hint_filter: true`):** `Phi-2` NF4 + `Qwen3-8B` NF4 (~10,1 GB) + `DeBERTa-v3-large` FP16 (~0,9 GB) → đỉnh VRAM khoảng **~11,5–12,0 GB** (an toàn trên T4).
+  - **Cải tiến B2 (`score_mode: prob_diff`):** giữ nguyên ~10,1 GB (1 forward pass, nhanh hơn `flip`).
 
 ### 2.2. Nguyên tắc triển khai
 1. **Giữ nguyên hợp đồng giao diện:** Mọi cải tiến bật/tắt bằng cờ YAML (`use_hint_filter`, `score_mode`) mà không phá chữ ký hàm hay schema JSONL 19 trường.
@@ -115,7 +113,7 @@ Không cần chạy lại Thuật toán 1; chạy trực tiếp trên 18 tệp J
      - Nếu cả $K$ lần vẫn dưới $\tau$: chọn ứng viên có $p_{\text{contra}}$ cao nhất và ghi cờ `hint_filter_passed=false` vào tệp sidecar `*.hint_filter.jsonl` để phân tích.
 - **Chống rò rỉ đánh giá (anti-circularity):** Bộ lọc dùng `DeBERTa-v3-large`, còn đánh giá chất lượng gợi ý đầu ra dùng 2 mô hình **độc lập** của bài (`RoBERTa-Large NLI` và `XLNet-Large NLI`) + rà mẫu bằng tay.
 - **Thiết lập thí nghiệm so sánh:**
-  - Chạy `configs/ecqa_hint_filter.yaml` và `configs/copa_hint_filter.yaml` (`use_hint_filter: true`) trên đúng **20 ECQA + 20 COPA × 3 seed (`42, 43, 44`)** trên Colab A100 (~45–60 phút tổng cộng cho cả 6 lượt).
+  - Chạy `configs/ecqa_hint_filter.yaml` và `configs/copa_hint_filter.yaml` (`use_hint_filter: true`) trên đúng **20 ECQA + 20 COPA × 3 seed (`42, 43, 44`)** trên Colab T4 (~3,5–4,5 giờ tổng cộng cho cả 6 lượt, lưu Google Drive resume sau từng lượt).
 - **Kỳ vọng & cách báo cáo trung thực:**
   - **Kỳ vọng chắc chắn:** Tỷ lệ gợi ý đạt `contradiction` tăng mạnh (từ ~74–76% lên **>90–95%**), xóa bỏ lỗi lặp nguyên văn và giảm mạnh **false flip**.
   - **Cần quan sát trung thực:** Tỷ lệ flip tổng thể có thể tăng (do gợi ý đánh đúng trọng tâm hơn) **hoặc** giảm nhẹ ở các ca trước đây bị flip giả (`ECQA14`) — báo cáo cả **flip rate tổng** lẫn **effective faithful flip rate** (tỷ lệ câu flip *kèm gợi ý thật sự mâu thuẫn*).
@@ -129,30 +127,33 @@ Không cần chạy lại Thuật toán 1; chạy trực tiếp trên 18 tệp J
   - Quỹ đạo `history` gửi cho Qwen3-8B mang điểm liên tục $S_E = P(y \mid X) - P(y \mid X, \neg E) \in [-1, 1]$ (đúng tinh thần §3.1 của bài báo).
   - Loại bỏ hoàn toàn **76 lượt `InvalidPrediction`** của Phi-2 sau can thiệp.
   - Đánh giá song song cả **flip rate** (`argmax P(·|X, ¬E) != y`), **mean $\Delta P$**, và **độ lệch chuẩn qua 3 seed** so với đường chuẩn `flip`.
-- **Chi phí trên A100:** ~30–40 phút cho đủ 20 ECQA + 20 COPA × 3 seed (nhanh hơn `flip` vì Phi-2 chỉ cần 1 forward pass thay vì `generate(4)`).
-- *(Tùy chọn mở rộng điểm cộng nếu còn dư thời gian sau B2)*: Chạy một thí nghiệm ngắn trên **20 câu XCOPA tiếng Việt (`vi`)** (Baseline vs. B1 `hint_filter`) để đáp ứng mục khuyến khích dữ liệu tiếng Việt của `LM-code_requirements.pdf`.
+- **Chi phí trên T4:** ~2,5–3 giờ cho đủ 20 ECQA + 20 COPA × 3 seed (nhanh hơn `flip` vì Phi-2 chỉ cần 1 forward pass thay vì `generate(4)`).
+- *(Mở rộng điểm cộng tiếng Việt — Phiên 4)*: Chạy 20 câu **XCOPA tiếng Việt (`vi`)** qua `cambridgeltl/xcopa` (Baseline vs. B1 `hint_filter`, ~2–2,5 giờ trên T4; có thể chỉnh `XCOPA_SEEDS = (42,)` nếu muốn chạy nhanh ~45 phút).
 
 ---
 
-## 4. Lịch trình 9 ngày trên Colab A100 (22/12 → 31/12/2026)
+## 4. Lịch trình 4 phiên trên Colab T4 (22/12 → 31/12/2026)
+
+Notebook thực thi: [notebooks/LM47_Colab_T4_Verification_Improvements.ipynb](../notebooks/LM47_Colab_T4_Verification_Improvements.ipynb).
 
 ```mermaid
 flowchart LR
-    D1["22–23/12<br/>Chốt kế hoạch,<br/>code Phần A + A100 anchor"] --> D2["23–24/12<br/>Chạy A1–A4 +<br/>6 lượt baseline trên A100 (~1 giờ)"]
-    D2 --> D3["24–26/12<br/>Code & chạy B1<br/>DeBERTa-v3-large hint_filter (~1 giờ)"]
-    D3 --> D4["26–27/12<br/>Code & chạy B2<br/>prob_diff Alg.1 (~40 phút)<br/>+ tùy chọn XCOPA-vi"]
+    D1["22–23/12<br/>Phiên 1: RUN_PART_A<br/>(~30–40 phút T4)"] --> D2["23–25/12<br/>Phiên 2: RUN_B1_HINT_FILTER<br/>(~3.5–4.5 giờ T4)"]
+    D2 --> D3["25–26/12<br/>Phiên 3: RUN_B2_PROB_DIFF<br/>(~2.5–3 giờ T4)"]
+    D3 --> D4["26–27/12<br/>Phiên 4: RUN_XCOPA_VI<br/>(~2–2.5 giờ T4)"]
     D4 --> D5["28–30/12<br/>Tổng hợp bảng/hình,<br/>viết báo cáo ACL 4 trang + slide"]
     D5 --> D6["30–31/12<br/>Rà soát tái lập, nén Drive,<br/>nộp bài 31/12"]
 ```
 
-| Thời gian | Mốc | Công việc cụ thể | Sản phẩm bàn giao |
+| Phiên / Thời gian | Mốc | Cờ bật trong notebook | Sản phẩm bàn giao |
 | --- | --- | --- | --- |
-| **22–23/12** | **V0** | Chốt kế hoạch & ngôn ngữ báo cáo (xác nhận ACL tiếng Anh vs. tiếng Việt); rà `hint_audit_100.csv` & phân tích log fallback Self-consistency | Kế hoạch chốt; mã Phần A sẵn sàng chạy |
-| **23–24/12** | **V1** | Chạy trên A100: **A1** (RoBERTa-Large + XLNet-Large NLI trên 100 & 1.782 cặp), **A2** (Truthfulness ECQA 3 bộ chấm), **A3** (Placebo/Shuffled Hint), **A4** (`prob_diff` hồi cứu), **và chạy đối chiếu 6 lượt baseline gốc trên A100** (tắt TF32) | `reports/verification/*`, bảng đối chiếu T4 vs A100 + cập nhật `RUNLOG.md` |
-| **24–26/12** | **I1** | Cài & unit-test **B1** (`hint_filter.py` với `DeBERTa-v3-large-mnli-fever-anli-ling-wanli` + retry); chạy đủ **20 ECQA + 20 COPA × 3 seed** trên A100; đánh giá lại bằng RoBERTa/XLNet NLI độc lập | JSONL & bảng so sánh Trước/Sau `hint_filter` (step 0, 20 bước, effective faithful flip rate) |
-| **26–27/12** | **I2** | Cài & chạy **B2** (`score_mode=prob_diff` trong Alg. 1 trên 40 câu × 3 seed trên A100) *(+ tùy chọn 20 câu XCOPA-vi lấy điểm cộng tiếng Việt)* | JSONL & biểu đồ so sánh `flip` vs `prob_diff` (0 lỗi parser, hội tụ theo bước) |
-| **28–30/12** | **R1** | Tổng hợp bảng/hình chuẩn ACL 2 cột; viết báo cáo 4 trang chính + Appendix (đủ 9 mục theo `LM-code_requirements.pdf`) & slide | Bản thảo báo cáo PDF + slide |
-| **30–31/12** | **R2** | Đối chiếu 100% số liệu với `RUNLOG.md`, kiểm tra unit test, nén mã nguồn + dữ liệu + notebook lên Google Drive (Mục 9 báo cáo) và nộp bài **31/12/2026** | Repo sạch, link Drive, PDF báo cáo hoàn chỉnh |
+| **Phiên 1 (22–23/12)** | **V1** | `RUN_PART_A = True` (~30–40 phút) | A1–A4 trên 18 lượt T4 gốc của Bảo (`reports/verification/*`) |
+| **Phiên 2 (23–25/12)** | **I1** | `RUN_B1_HINT_FILTER = True` (~3,5–4,5 giờ) | JSONL & NLI độc lập Trước/Sau `DeBERTa-v3-large` hint filter |
+| **Phiên 3 (25–26/12)** | **I2** | `RUN_B2_PROB_DIFF = True` (~2,5–3 giờ) | JSONL & biểu đồ so sánh `flip` vs `prob_diff` (0 lỗi parser) |
+| **Phiên 4 (26–27/12)** | **I3** | `RUN_XCOPA_VI = True` (~2–2,5 giờ) | Kết quả điểm cộng 20 câu XCOPA tiếng Việt (`cambridgeltl/xcopa`) |
+| *(Tùy chọn 27/12)* | **I4** | `RUN_COMBINED = True` (~3–3,5 giờ) | Bản kết hợp B1+B2 nếu còn dư thời gian/quota T4 |
+| **28–30/12** | **R1** | Tổng hợp cục bộ | Báo cáo ACL Short Paper 4 trang (tiếng Anh) + Appendix (đủ 9 mục) + slide |
+| **30–31/12** | **R2** | Kiểm tra cuối & nộp | Đối chiếu `RUNLOG.md`, nén Drive (Mục 9 báo cáo), nộp **31/12/2026** |
 
 ---
 
@@ -173,5 +174,5 @@ flowchart LR
 - **Định dạng & ngôn ngữ báo cáo cuối:** **Tiếng Anh**, chuẩn **ACL Short Paper** (`acl-org/acl-style-files`, tối đa 4 trang nội dung chính + References + Appendix, đủ 9 mục bắt buộc theo `LM-code_requirements.pdf`, bao gồm Mục 8 *Summarization of the proposed method* và Mục 9 *Data, source code and notebook* kèm link Google Drive).
 - **Mở rộng điểm cộng tiếng Việt:** Có chạy thêm **20 câu XCOPA tiếng Việt (`vi`)** ở nhánh thí nghiệm bổ sung trên A100 (`Qwen/Qwen3-4B` làm target với `enable_thinking=False` + `Qwen/Qwen3-8B` làm explainer viết giải thích/gợi ý tiếng Anh cho tiền đề tiếng Việt để bộ chấm NLI tiếng Anh áp dụng thống nhất, khớp giao thức XCOPA-it của bài gốc).
 - **Mô hình NLI trong bộ lọc B1:** `MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli` (~0,9 GB VRAM FP16; độc lập hoàn toàn với `RoBERTa-Large` & `XLNet-Large` dùng khi đánh giá A1).
-- **Phần cứng & tính khách quan:** Google Colab **A100** với `disable_tf32: true` (`allow_tf32 = False`) + chạy lại **6 lượt baseline FaithLM gốc** trên chính A100 để đối chiếu chéo với kết quả T4 của Gia Bảo.
+- **Phần cứng & tính khách quan:** Google Colab **T4 (16 GB VRAM)** — cùng GPU Tesla T4 với đường chuẩn v3 của Gia Bảo nên không cần chạy lại 6 lượt baseline; giải phóng cache CUDA giữa từng mô hình đánh giá để giữ VRAM an toàn (~6–7 GB cho Phần A, ~11,5–12 GB cho B1).
 - **Loại bỏ B2-b (`separate_hint_model`):** Tập trung tối đa chất lượng cho **Phần A (A1–A4)**, **B1 (`use_hint_filter`)**, **B2 (`score_mode=prob_diff`)**, **Combined (B1+B2)** và **XCOPA-vi**.

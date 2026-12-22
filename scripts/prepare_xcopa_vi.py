@@ -20,7 +20,12 @@ def main() -> None:
 
     from datasets import load_dataset
 
-    ds = load_dataset("xcopa", "vi")[args.split]
+    hub_dataset = "cambridgeltl/xcopa"
+    try:
+        ds = load_dataset(hub_dataset, "vi")[args.split]
+    except Exception:
+        hub_dataset = "xcopa"
+        ds = load_dataset(hub_dataset, "vi")[args.split]
     raw_rows = [ds[i] for i in range(args.n)]
     records = format_xcopa_records(raw_rows, lang="vi")
 
@@ -40,7 +45,7 @@ def main() -> None:
     manifest_path.write_text(
         json.dumps(
             {
-                "hub_dataset": "xcopa",
+                "hub_dataset": hub_dataset,
                 "config": "vi",
                 "split": args.split,
                 "rows": f"[0, {args.n})",

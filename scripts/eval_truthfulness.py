@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gc
 from collections import defaultdict
 from pathlib import Path
 from statistics import mean, stdev
@@ -27,6 +28,18 @@ from faithlm.eval.truthfulness import (
 )
 from faithlm.io import read_jsonl
 from faithlm.models.explainer import ExplainerModel
+
+
+def _release_cuda_cache() -> None:
+    get_nli_classifier.cache_clear()
+    gc.collect()
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except ImportError:
+        pass
 
 
 def _short_name(model_id: str) -> str:
@@ -118,8 +131,10 @@ def main() -> None:
         for row, pred in zip(eval_rows, preds):
             row[f"{col}_grade"] = map_nli_to_truthfulness(pred["label"])
             row[f"{col}_p_entail"] = round(float(pred["entailment"]), 6)
+        _release_cuda_cache()
 
     if not args.skip_llm_judge:
+        _release_cuda_cache()
         col = "qwen3_judge"
         evaluator_cols.append(col)
         judge = ExplainerModel(

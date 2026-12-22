@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gc
 import json
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,18 @@ from faithlm.eval.hint_quality import (
 )
 from faithlm.fidelity import INVALID_FLIP_SCORE
 from faithlm.io import read_jsonl
+
+
+def _release_cuda_cache() -> None:
+    get_nli_classifier.cache_clear()
+    gc.collect()
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except ImportError:
+        pass
 
 
 def _short_name(model_id: str) -> str:
@@ -114,6 +127,7 @@ def main() -> None:
                 c_ds = [map_audit_label(r["judgment"]) for r in audit_rows if r["dataset"] == ds]
                 m_ds = [r[f"{col}_label"] for r in audit_rows if r["dataset"] == ds]
                 agreement_report[f"{col}_vs_codex"][ds] = agreement_summary(c_ds, m_ds)
+            _release_cuda_cache()
 
         if len(short_names) >= 2:
             c0, c1 = short_names[0], short_names[1]
@@ -193,6 +207,7 @@ def main() -> None:
                 f"P(flip|non_contra)={stats['flip_rate_given_non_contra']} | "
                 f"false_flips={stats['false_flip_count']}/{stats['n_flips']}"
             )
+        _release_cuda_cache()
 
     _write_csv(args.output_dir / "hint_nli_all_pairs.csv", export_rows)
     _write_csv(args.output_dir / "hint_nli_summary.csv", summary_rows)
