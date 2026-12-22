@@ -1,0 +1,18 @@
+{
+  "ecqa": {
+    "hub_dataset": "yangdong/ecqa",
+    "split": "train",
+    "config": "default",
+    "rows": "[0, 500)",
+    "cached_arrow_sha256": "828a6d834e37413b381a61ba2b11bcd64fa3b818a4a3066b13392f029649def6",
+    "cache_builder_hash": "409e78f4ea70bf7b5cce94bc000894accf628920"
+  },
+  "copa": {
+    "hub_dataset": "pkavumba/balanced-copa",
+    "split": "test",
+    "config": "default",
+    "rows": "[0, 500)",
+    "cached_arrow_sha256": "37e0df515ea72b0a565eae79f1d27b596f83488e525a34dca874386bcd5be3dd",
+    "cache_builder_hash": "813bd03cd6e07d9bd8d7333896ad5d40abb95ea9"
+  }
+}

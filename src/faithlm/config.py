@@ -84,6 +84,8 @@ def validate_config(cfg: dict[str, Any]) -> dict[str, Any]:
     for flag_key in ("use_hint_filter", "separate_hint_model"):
         if not isinstance(cfg[flag_key], bool):
             raise ValueError(f"{flag_key} must be a boolean.")
+    if not isinstance(cfg.get("target_load_in_4bit", False), bool):
+        raise ValueError("target_load_in_4bit must be a boolean.")
 
     return cfg
 

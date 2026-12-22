@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from faithlm.models.explainer import generate_text
+
 
 def hint_postprocess(explanation: str, hint: str, cfg: dict[str, Any]) -> str:
     """Post-process a generated contrary hint before feeding it to the target model.
@@ -21,11 +23,12 @@ def hint_postprocess(explanation: str, hint: str, cfg: dict[str, Any]) -> str:
 
 
 def generate_hint(explanation: str, cfg: dict[str, Any]) -> str:
-    """Generate a contrary hint `¬E_NL` opposing `explanation`.
-
-    Implemented in M3 once project model/API choices in AGENTS.md Section 1 are finalized.
-    """
-    raise NotImplementedError(
-        "generate_hint() is a M3 stub. Finalize model/API settings in AGENTS.md Section 1 "
-        "and DECISIONS.md before wiring live explainer calls, or use faithlm.mock for G1."
+    """Generate one sentence that contradicts the explanation's key reason."""
+    return generate_text(
+        "Identify the key reason in the explanation. Write one plausible sentence that "
+        "directly contradicts that reason. Do not pick or recommend an answer choice. "
+        "Return only the contrary hint.\n\n"
+        f"Explanation: {explanation}",
+        cfg,
+        for_hint=True,
     )

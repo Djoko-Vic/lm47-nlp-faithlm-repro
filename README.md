@@ -6,9 +6,13 @@ Dựa trên bài báo: Chuang et al., *FaithLM: Towards Faithful Explanations fo
 ## Tài liệu dự án
 
 - [AGENTS.md](AGENTS.md) — Ngữ cảnh dự án, cấu trúc repo, hợp đồng giao diện và quy tắc làm việc.
-- [docs/HANDOFF_GIA_BAO.md](docs/HANDOFF_GIA_BAO.md) — Tài liệu bàn giao chi tiết phần tái hiện (đã kiểm chứng toàn bộ mã gốc `ynchuang/FaithLM`).
-- [DECISIONS.md](DECISIONS.md) — Bảng chốt các điểm sai khác giữa bài báo và mã gốc.
+- [docs/HANDOFF_GIA_BAO.md](docs/HANDOFF_GIA_BAO.md) — Kế hoạch bàn giao ban đầu cho phần tái hiện (13/12 → 19/12).
+- [docs/HANDOFF_HOANG.md](docs/HANDOFF_HOANG.md) — Tài liệu bàn giao kết quả tái hiện v3 từ Gia Bảo cho Hoàng (20/12).
+- [docs/RESULTS_DRAFT_EN.md](docs/RESULTS_DRAFT_EN.md) — Bản nháp phần kết quả tái hiện tiếng Anh.
+- [docs/COLAB_PILOT.md](docs/COLAB_PILOT.md) — Ghi chú chạy thực nghiệm trên Colab T4.
+- [DECISIONS.md](DECISIONS.md) — Bảng chốt các điểm sai khác giữa bài báo và mã gốc (kèm lịch sử cập nhật parser v2/v3 & giao diện).
 - [RUNLOG.md](RUNLOG.md) — Nhật ký bắt buộc cho mọi lần chạy thí nghiệm lớn.
+- [reports/baseline_v3/](reports/baseline_v3/) — Bảng tổng hợp CSV, biểu đồ đường cong và bảng rà 100 gợi ý của phần tái hiện.
 
 ## Cài đặt nhanh
 
@@ -51,13 +55,15 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 ├── AGENTS.md                 # Ngữ cảnh & quy tắc làm việc
 ├── DECISIONS.md              # Bảng quyết định các điểm lệch bài/mã
 ├── RUNLOG.md                 # Nhật ký thí nghiệm
-├── docs/HANDOFF_GIA_BAO.md   # Tài liệu bàn giao cho phần tái hiện
-├── configs/                  # Cấu hình YAML dùng chung (default.yaml, ecqa_pilot.yaml)
-├── data/                     # Bộ 20 mẫu vàng (golden20.jsonl)
+├── docs/                     # Tài liệu bàn giao & hướng dẫn Colab (HANDOFF_GIA_BAO, HANDOFF_HOANG, RESULTS_DRAFT_EN, COLAB_PILOT)
+├── notebooks/                # Notebook Colab so sánh v3
+├── configs/                  # Cấu hình YAML dùng chung (default.yaml, ecqa_pilot.yaml, copa_pilot.yaml)
+├── data/                     # Bộ 20 mẫu vàng thật (golden20.jsonl) và snapshot benchmark500.jsonl
+├── reports/baseline_v3/      # Bảng CSV, biểu đồ và bảng rà 100 gợi ý của đường chuẩn tái hiện
 ├── src/faithlm/              # Mã nguồn chính (pipeline, mock, baselines, eval, improvements)
-├── scripts/                  # Điểm vào CLI cho chạy thí nghiệm và đánh giá
-├── tests/                    # Kiểm thử giao diện, schema JSONL, nhãn COPA, stop_rule
-├── results/                  # Kết quả raw JSONL & biểu đồ (không commit)
+├── scripts/                  # Điểm vào CLI cho chạy thí nghiệm, lấy mẫu gợi ý và tổng hợp báo cáo
+├── tests/                    # Kiểm thử giao diện, schema JSONL, nhãn COPA, stop_rule, target parser v3
+├── results/                  # Kết quả raw JSONL & log Colab lớn (không commit)
 └── reference/                # Bản clone tham khảo ynchuang/FaithLM (không commit)
 ```
 

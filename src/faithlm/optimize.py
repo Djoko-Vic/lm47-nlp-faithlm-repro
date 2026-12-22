@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import json
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
+from faithlm.baselines.selfconsistency import explain as explain_selfconsistency
+from faithlm.baselines.selfexp import explain as explain_selfexp
 from faithlm.config import compute_config_hash
-from faithlm.fidelity import fidelity as default_fidelity
+from faithlm.fidelity import INVALID_FLIP_SCORE, fidelity as default_fidelity
 from faithlm.fidelity import should_stop
-from faithlm.hints import hint_postprocess
 from faithlm.io import append_records, load_completed_indices
+from faithlm.models.explainer import generate_text
+from faithlm.models.target import InvalidPrediction
 
 ExplainFn = Callable[[str, str, list[dict[str, Any]], dict[str, Any]], str]
 FidelityFn = Callable[[str, str, str, dict[str, Any]], dict[str, Any]]
@@ -18,18 +23,19 @@ PredictFn = Callable[[dict[str, Any], dict[str, Any]], str]
 
 
 def explain(question: str, answer: str, history: list[dict[str, Any]], cfg: dict[str, Any]) -> str:
-    """Generate a new explanation given `(question, answer)` and optimization `history`.
-
-    Interface contract (AGENTS.md Section 7):
-    - `history` is a list of `{"explanation": str, "score": float}` dicts from prior steps.
-    - Returns a single explanation string.
-
-    Implemented in M3/M4 once explainer settings in AGENTS.md Section 1 are finalized.
-    """
-    raise NotImplementedError(
-        "explain() is a M3/M4 stub. Finalize explainer settings in AGENTS.md Section 1 "
-        "before wiring live models, or use faithlm.mock.explain for G1."
+    """Explain the predictor's choice, refining the explanation using scored history."""
+    prompt = (
+        "Explain why a model might choose the selected answer. State a concrete reason "
+        "grounded in the question in one or two sentences. Return only the explanation.\n\n"
+        f"Question: {question}\nSelected answer: {answer}"
     )
+    if history:
+        prompt += (
+            "\n\nPrior explanations and their flip scores (1 means the answer changed):\n"
+            f"{json.dumps(history, ensure_ascii=False)}\n"
+            "Write a new explanation that improves on the previous ones and uses a different reason."
+        )
+    return generate_text(prompt, cfg)
 
 
 def carry_forward_scores(step_scores: Sequence[float], total_steps: int) -> list[float]:
@@ -69,7 +75,7 @@ def run_algorithm_1(
             (and optionally `pred_answer` if `predict_fn` is omitted).
         cfg: Validated config dictionary.
         explain_fn: Override for `explain()` (e.g., `faithlm.mock.explain`).
-        fidelity_fn: Override for `fidelity()` (e.g., `faithlm.mock.fidelity`).
+        fidelity_fn: Override for `fidelity()`, returning the hint used in the intervention.
         predict_fn: Optional target-model predictor returning `pred_answer` for a sample.
         output_path: Optional JSONL file path; if set, records are appended after each sample.
         run_id: Optional run identifier; defaults to `<YYYYMMDD>_alg1_<dataset>_seed<seed>`.
@@ -78,7 +84,11 @@ def run_algorithm_1(
     Returns:
         List of all newly produced JSONL step records.
     """
-    active_explain = explain_fn or explain
+    active_explain = explain_fn or {
+        "alg1": explain,
+        "selfexp": explain_selfexp,
+        "selfconsistency": explain_selfconsistency,
+    }[cfg.get("method", "alg1")]
     active_fidelity = fidelity_fn or default_fidelity
     cfg_hash = compute_config_hash(cfg)
     active_run_id = run_id or _default_run_id(cfg, is_mock=(explain_fn is not None))
@@ -96,7 +106,13 @@ def run_algorithm_1(
         question = str(sample["question"])
         gt_answer = str(sample["gt_answer"])
         if predict_fn is not None:
-            pred_answer = str(predict_fn(sample, cfg))
+            try:
+                pred_answer = str(predict_fn(sample, cfg))
+            except InvalidPrediction as exc:
+                logging.getLogger(__name__).warning(
+                    "%s idx=%s invalid prediction before hint: %s", cfg["dataset"], sample_idx, exc
+                )
+                pred_answer = ""
         elif "pred_answer" in sample:
             pred_answer = str(sample["pred_answer"])
         else:
@@ -110,18 +126,17 @@ def run_algorithm_1(
         sample_records: list[dict[str, Any]] = []
 
         for step in range(int(cfg["steps"])):
-            explanation = active_explain(question, pred_answer, history, cfg)
-            fid_out = active_fidelity(question, pred_answer, explanation, cfg)
-
-            raw_hint = str(fid_out["hint"])
-            final_hint = hint_postprocess(explanation, raw_hint, cfg)
-            score = float(fid_out["score"])
-            flipped = bool(fid_out["flipped"])
-            new_answer = str(fid_out["new_answer"])
-
-            history.append({"explanation": explanation, "score": score})
-            scores.append(score)
-            flips.append(flipped)
+            if pred_answer:
+                live_cfg = cfg | {"_choices": sample.get("choices"), "_sample_idx": sample_idx, "_step": step}
+                explanation = active_explain(question, pred_answer, history, cfg if explain_fn else live_cfg)
+                fid_out = active_fidelity(question, pred_answer, explanation, cfg if fidelity_fn else live_cfg)
+                if fid_out["score"] != INVALID_FLIP_SCORE:
+                    history.append({"explanation": explanation, "score": float(fid_out["score"])})
+                    scores.append(float(fid_out["score"]))
+                    flips.append(bool(fid_out["flipped"]))
+            else:
+                explanation = ""
+                fid_out = {"hint": "", "score": INVALID_FLIP_SCORE, "flipped": False, "new_answer": ""}
 
             record = {
                 "run_id": active_run_id,
@@ -132,10 +147,10 @@ def run_algorithm_1(
                 "pred_answer": pred_answer,
                 "step": step,
                 "explanation": explanation,
-                "hint": final_hint,
-                "new_answer": new_answer,
-                "score": score,
-                "flipped": flipped,
+                "hint": str(fid_out["hint"]),
+                "new_answer": str(fid_out["new_answer"]),
+                "score": float(fid_out["score"]),
+                "flipped": bool(fid_out["flipped"]),
                 "score_mode": str(cfg["score_mode"]),
                 "stop_rule": str(cfg["stop_rule"]),
                 "target_model": str(cfg["target_model"]),
@@ -146,7 +161,9 @@ def run_algorithm_1(
             }
             sample_records.append(record)
 
-            if should_stop(step, scores, flips, cfg):
+            if not pred_answer or (
+                fid_out["score"] != INVALID_FLIP_SCORE and should_stop(step, scores, flips, cfg)
+            ):
                 break
 
         if output_path is not None:

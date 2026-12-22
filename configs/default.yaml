@@ -4,7 +4,8 @@ idx_start: 0
 idx_end: 500
 
 # Model identifiers (Qwen3-8B MUST run with enable_thinking=False; 4-bit NF4 on T4 16GB)
-target_model: lmsys/vicuna-7b-v1.5
+target_model: microsoft/phi-2
+target_load_in_4bit: true
 explainer_model: Qwen/Qwen3-8B
 hint_model: Qwen/Qwen3-8B
 
@@ -12,7 +13,7 @@ hint_model: Qwen/Qwen3-8B
 steps: 20
 stop_rule: paper          # paper | code | none
 score_mode: flip          # flip | prob_diff
-target_temperature: 0.7   # 0.7 (ECQA/COPA) | 0.5 (TriviaQA-Long)
+target_temperature: 0.0   # greedy before and after intervention
 explainer_temperature: 0.9
 explainer_top_p: 0.9
 

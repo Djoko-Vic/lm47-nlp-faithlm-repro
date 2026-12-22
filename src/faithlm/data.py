@@ -161,7 +161,7 @@ def load_dataset_records(
         ) from exc
 
     if dataset == "ecqa":
-        ds = load_dataset("yangdong/ecqa", "rc")[split or "train"]
+        ds = load_dataset("yangdong/ecqa")[split or "train"]
         records = format_ecqa_records(ds)
     elif dataset == "copa":
         ds = load_dataset("pkavumba/balanced-copa")[split or "test"]

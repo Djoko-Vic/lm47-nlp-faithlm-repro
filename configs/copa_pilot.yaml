@@ -1,0 +1,23 @@
+# Four-question Colab pilot, Balanced COPA test portion
+dataset: copa
+idx_start: 0
+idx_end: 2
+
+target_model: microsoft/phi-2
+target_load_in_4bit: true
+# Qwen3 must use NF4 and enable_thinking=False in the live backend.
+explainer_model: Qwen/Qwen3-8B
+hint_model: Qwen/Qwen3-8B
+
+steps: 20
+stop_rule: paper
+score_mode: flip
+target_temperature: 0.0
+explainer_temperature: 0.9
+explainer_top_p: 0.9
+
+seed: 42
+output_dir: results/raw
+
+use_hint_filter: false
+separate_hint_model: false

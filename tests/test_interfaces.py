@@ -16,6 +16,7 @@ from faithlm.io import RESULT_SCHEMA_FIELDS, read_jsonl, validate_record
 from faithlm.mock import explain as mock_explain
 from faithlm.mock import fidelity as mock_fidelity
 from faithlm.mock import load_mock_samples
+from faithlm.mock import predict as mock_predict
 from faithlm.optimize import explain as real_explain
 from faithlm.optimize import run_algorithm_1
 
@@ -53,7 +54,12 @@ class TestInterfaceContracts(unittest.TestCase):
         default_cfg = load_config(REPO_ROOT / "configs" / "default.yaml")
         pilot_cfg = load_config(REPO_ROOT / "configs" / "ecqa_pilot.yaml")
         self.assertEqual(default_cfg["steps"], 20)
-        self.assertEqual(pilot_cfg["idx_end"], 50)
+        copa_cfg = load_config(REPO_ROOT / "configs" / "copa_pilot.yaml")
+        for cfg, dataset in ((pilot_cfg, "ecqa"), (copa_cfg, "copa")):
+            self.assertEqual((cfg["dataset"], cfg["idx_start"], cfg["idx_end"]), (dataset, 0, 2))
+            self.assertEqual(cfg["target_model"], "microsoft/phi-2")
+            self.assertEqual(cfg["target_temperature"], 0.0)
+            self.assertTrue(cfg["target_load_in_4bit"])
         self.assertNotEqual(compute_config_hash(default_cfg), compute_config_hash(pilot_cfg))
         self.assertEqual(compute_config_hash(default_cfg), compute_config_hash(dict(default_cfg)))
 
@@ -111,6 +117,16 @@ class TestInterfaceContracts(unittest.TestCase):
                 resume=True,
             )
             self.assertEqual(resumed_records, [])
+
+    def test_mock_predict_fills_missing_copa_fixture_answers(self) -> None:
+        cfg = load_config(REPO_ROOT / "configs" / "copa_pilot.yaml")
+        samples = load_mock_samples("copa", 0, 2)
+        records = run_algorithm_1(
+            samples, cfg, explain_fn=mock_explain, fidelity_fn=mock_fidelity, predict_fn=mock_predict
+        )
+        expected = {sample["idx"]: mock_predict(sample, cfg) for sample in samples}
+        self.assertEqual({row["idx"]: row["pred_answer"] for row in records}, expected)
+        self.assertTrue(all(row["score"] in (0.0, 1.0) for row in records))
 
     def test_validate_record_rejects_missing_or_wrong_types(self) -> None:
         cfg = load_config(REPO_ROOT / "configs" / "ecqa_pilot.yaml")

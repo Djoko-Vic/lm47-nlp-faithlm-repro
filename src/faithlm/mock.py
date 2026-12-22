@@ -45,6 +45,13 @@ def _stable_rng(seed: int, *parts: str) -> random.Random:
     return random.Random(int(digest[:16], 16))
 
 
+def predict(sample: dict[str, Any], cfg: dict[str, Any]) -> str:
+    """Use a fixture prediction, or choose deterministically from the available options."""
+    if sample.get("pred_answer"):
+        return str(sample["pred_answer"])
+    return str(_stable_rng(cfg["seed"], sample["question"]).choice(sample["choices"]))
+
+
 def explain(question: str, answer: str, history: list[dict[str, Any]], cfg: dict[str, Any]) -> str:
     """Return a deterministic mock explanation grounded in `golden20.jsonl` when available."""
     step = len(history)
