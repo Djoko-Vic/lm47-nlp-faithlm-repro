@@ -1,0 +1,27 @@
+# Vietnamese Bonus: XCOPA-vi + B1 NLI hint filter on A100
+dataset: xcopa
+idx_start: 0
+idx_end: 20
+
+target_model: Qwen/Qwen3-4B
+target_load_in_4bit: true
+target_use_chat_template: true
+explainer_model: Qwen/Qwen3-8B
+hint_model: Qwen/Qwen3-8B
+
+steps: 20
+stop_rule: paper
+score_mode: flip
+target_temperature: 0.0
+explainer_temperature: 0.9
+explainer_top_p: 0.9
+disable_tf32: true
+
+seed: 42
+output_dir: results/raw
+
+use_hint_filter: true
+hint_filter_model: MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli
+hint_filter_threshold: 0.70
+hint_filter_max_retries: 3
+separate_hint_model: false

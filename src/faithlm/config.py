@@ -86,6 +86,27 @@ def validate_config(cfg: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"{flag_key} must be a boolean.")
     if not isinstance(cfg.get("target_load_in_4bit", False), bool):
         raise ValueError("target_load_in_4bit must be a boolean.")
+    if not isinstance(cfg.get("disable_tf32", True), bool):
+        raise ValueError("disable_tf32 must be a boolean.")
+    if not isinstance(cfg.get("target_use_chat_template", False), bool):
+        raise ValueError("target_use_chat_template must be a boolean.")
+
+    if "hint_filter_threshold" in cfg:
+        thr = cfg["hint_filter_threshold"]
+        if not isinstance(thr, (int, float)) or isinstance(thr, bool):
+            raise ValueError(f"hint_filter_threshold must be numeric, got {type(thr).__name__}.")
+        if not (0.0 <= float(thr) <= 1.0):
+            raise ValueError("hint_filter_threshold must be within [0.0, 1.0].")
+
+    if "hint_filter_max_retries" in cfg:
+        retries = cfg["hint_filter_max_retries"]
+        if not isinstance(retries, int) or isinstance(retries, bool) or retries < 0:
+            raise ValueError("hint_filter_max_retries must be a non-negative integer.")
+
+    if "hint_filter_model" in cfg:
+        model_name = cfg["hint_filter_model"]
+        if not isinstance(model_name, str) or not model_name.strip():
+            raise ValueError("hint_filter_model must be a non-empty string.")
 
     return cfg
 

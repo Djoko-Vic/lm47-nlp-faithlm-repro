@@ -1,0 +1,27 @@
+# Combined (B1 + B2): NLI hint filter + continuous prob_diff on Balanced COPA (20 frozen samples)
+dataset: copa
+idx_start: 0
+idx_end: 20
+
+target_model: microsoft/phi-2
+target_load_in_4bit: true
+target_use_chat_template: false
+explainer_model: Qwen/Qwen3-8B
+hint_model: Qwen/Qwen3-8B
+
+steps: 20
+stop_rule: paper
+score_mode: prob_diff
+target_temperature: 0.0
+explainer_temperature: 0.9
+explainer_top_p: 0.9
+disable_tf32: true
+
+seed: 42
+output_dir: results/raw
+
+use_hint_filter: true
+hint_filter_model: MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli
+hint_filter_threshold: 0.70
+hint_filter_max_retries: 3
+separate_hint_model: false

@@ -12,6 +12,11 @@ from pathlib import Path
 from faithlm.config import compute_config_hash, load_config
 from faithlm.data import load_dataset_records
 from faithlm.fidelity import INVALID_FLIP_SCORE
+from faithlm.improvements.hint_filter import (
+    DEFAULT_HINT_FILTER_MAX_RETRIES,
+    DEFAULT_HINT_FILTER_MODEL,
+    DEFAULT_HINT_FILTER_THRESHOLD,
+)
 from faithlm.io import read_jsonl
 from faithlm.mock import explain as mock_explain
 from faithlm.mock import fidelity as mock_fidelity
@@ -81,6 +86,10 @@ def main(*, baseline_only: bool = False) -> None:
 
     if not args.mock:
         cfg["choice_parser"] = CHOICE_PARSER_VERSION
+        if cfg["use_hint_filter"]:
+            cfg.setdefault("hint_filter_model", DEFAULT_HINT_FILTER_MODEL)
+            cfg.setdefault("hint_filter_threshold", DEFAULT_HINT_FILTER_THRESHOLD)
+            cfg.setdefault("hint_filter_max_retries", DEFAULT_HINT_FILTER_MAX_RETRIES)
     cfg_hash = compute_config_hash(cfg)
     date_str = datetime.now(timezone.utc).strftime("%Y%m%d")
     mode_tag = f"mock{args.method}" if args.mock and args.method != "alg1" else "mock" if args.mock else args.method
@@ -105,8 +114,8 @@ def main(*, baseline_only: bool = False) -> None:
             resume=not args.no_resume,
         )
     else:
-        if cfg["score_mode"] != "flip":
-            raise ValueError("Live Algorithm 1 requires score_mode='flip'.")
+        if cfg["score_mode"] not in ("flip", "prob_diff"):
+            raise ValueError("Live Algorithm 1 requires score_mode in ('flip', 'prob_diff').")
         if args.samples:
             samples = [
                 row for row in read_jsonl(args.samples)
@@ -122,6 +131,10 @@ def main(*, baseline_only: bool = False) -> None:
         target = get_target_model(cfg)
 
         def predict_sample(sample: dict, _cfg: dict) -> str:
+            if cfg["score_mode"] == "prob_diff":
+                probs = target.answer_probabilities(sample["question"], sample["choices"])
+                sample["_probs_before"] = probs
+                return max(probs, key=probs.get)
             return target.predict(sample["question"], sample["choices"])
 
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -130,6 +143,15 @@ def main(*, baseline_only: bool = False) -> None:
         prompt_logger.setLevel(logging.INFO)
         prompt_handler = logging.FileHandler(prompt_path, encoding="utf-8")
         prompt_logger.addHandler(prompt_handler)
+
+        filter_logger = logging.getLogger("faithlm.hint_filter")
+        filter_handler = None
+        filter_path = None
+        if cfg["use_hint_filter"]:
+            filter_path = out_path.with_suffix(".hint_filter.jsonl")
+            filter_logger.setLevel(logging.INFO)
+            filter_handler = logging.FileHandler(filter_path, encoding="utf-8")
+            filter_logger.addHandler(filter_handler)
         try:
             records = run_algorithm_1(
                 samples,
@@ -142,10 +164,19 @@ def main(*, baseline_only: bool = False) -> None:
         finally:
             prompt_logger.removeHandler(prompt_handler)
             prompt_handler.close()
+            if filter_handler is not None:
+                filter_logger.removeHandler(filter_handler)
+                filter_handler.close()
         print(f"[run_alg1] prompts={prompt_path}")
+        if filter_path is not None:
+            print(f"[run_alg1] hint_filter={filter_path}")
 
     num_samples = len({r["idx"] for r in records})
-    valid_pairs = [r for r in records if r["score"] != INVALID_FLIP_SCORE]
+    valid_pairs = [
+        r for r in records
+        if bool(r["pred_answer"] and r["new_answer"])
+        and not (r["score_mode"] == "flip" and r["score"] == INVALID_FLIP_SCORE)
+    ]
     valid_samples = len({r["idx"] for r in valid_pairs})
     flipped_pairs = sum(r["flipped"] for r in valid_pairs)
     flipped_samples = len({r["idx"] for r in records if r["flipped"]})

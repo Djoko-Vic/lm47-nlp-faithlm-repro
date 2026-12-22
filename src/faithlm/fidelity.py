@@ -43,8 +43,9 @@ def fidelity(question: str, answer: str, explanation: str, cfg: dict[str, Any]) 
 
     The returned hint is the exact post-processed text given to the predictor.
     """
-    if cfg["score_mode"] != "flip":
-        raise NotImplementedError("Live fidelity currently supports only score_mode='flip'.")
+    score_mode = cfg["score_mode"]
+    if score_mode not in ("flip", "prob_diff"):
+        raise NotImplementedError(f"Unsupported score_mode: {score_mode!r}.")
 
     choices = cfg.get("_choices")
     if choices is None:
@@ -53,8 +54,20 @@ def fidelity(question: str, answer: str, explanation: str, cfg: dict[str, Any]) 
     hint = hint_postprocess(explanation, generate_hint(explanation, cfg), cfg)
     if not hint.strip():
         raise ValueError("The intervention hint is empty after post-processing.")
+
+    target = get_target_model(cfg)
+    if score_mode == "prob_diff":
+        probs_before = cfg.get("_probs_before") or target.answer_probabilities(question, choices)
+        probs_after = target.answer_probabilities(question, choices, hint=hint)
+        p_before = float(probs_before[answer])
+        p_after = float(probs_after[answer])
+        score = round(p_before - p_after, 6)
+        new_answer = max(probs_after, key=probs_after.get)
+        flipped = answer != new_answer
+        return {"score": score, "flipped": flipped, "hint": hint, "new_answer": new_answer}
+
     try:
-        new_answer = get_target_model(cfg).predict(question, choices, hint=hint)
+        new_answer = target.predict(question, choices, hint=hint)
     except InvalidPrediction as exc:
         logging.getLogger(__name__).warning(
             "%s idx=%s step=%s invalid prediction after hint: %s",

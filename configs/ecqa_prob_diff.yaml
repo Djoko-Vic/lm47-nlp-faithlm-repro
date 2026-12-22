@@ -1,0 +1,24 @@
+# Improvement B2: Continuous probability-drop optimization on ECQA (20 frozen samples)
+dataset: ecqa
+idx_start: 0
+idx_end: 20
+
+target_model: microsoft/phi-2
+target_load_in_4bit: true
+target_use_chat_template: false
+explainer_model: Qwen/Qwen3-8B
+hint_model: Qwen/Qwen3-8B
+
+steps: 20
+stop_rule: paper
+score_mode: prob_diff
+target_temperature: 0.0
+explainer_temperature: 0.9
+explainer_top_p: 0.9
+disable_tf32: true
+
+seed: 42
+output_dir: results/raw
+
+use_hint_filter: false
+separate_hint_model: false

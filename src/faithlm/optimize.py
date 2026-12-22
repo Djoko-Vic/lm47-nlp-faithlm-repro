@@ -15,11 +15,22 @@ from faithlm.fidelity import INVALID_FLIP_SCORE, fidelity as default_fidelity
 from faithlm.fidelity import should_stop
 from faithlm.io import append_records, load_completed_indices
 from faithlm.models.explainer import generate_text
-from faithlm.models.target import InvalidPrediction
+from faithlm.models.target import InvalidPrediction, get_target_model
 
 ExplainFn = Callable[[str, str, list[dict[str, Any]], dict[str, Any]], str]
 FidelityFn = Callable[[str, str, str, dict[str, Any]], dict[str, Any]]
 PredictFn = Callable[[dict[str, Any], dict[str, Any]], str]
+
+
+def is_invalid_result(fid_out: dict[str, Any], cfg: dict[str, Any]) -> bool:
+    """Return True only when a fidelity result represents an unparseable prediction.
+
+    IMPORTANT: Under ``score_mode == 'prob_diff'``, a score of ``-1.0`` is a legitimate
+    probability increase and MUST NOT be treated as ``INVALID_FLIP_SCORE``.
+    """
+    if not fid_out.get("new_answer"):
+        return True
+    return cfg.get("score_mode", "flip") == "flip" and float(fid_out["score"]) == INVALID_FLIP_SCORE
 
 
 def explain(question: str, answer: str, history: list[dict[str, Any]], cfg: dict[str, Any]) -> str:
@@ -30,11 +41,20 @@ def explain(question: str, answer: str, history: list[dict[str, Any]], cfg: dict
         f"Question: {question}\nSelected answer: {answer}"
     )
     if history:
-        prompt += (
-            "\n\nPrior explanations and their flip scores (1 means the answer changed):\n"
-            f"{json.dumps(history, ensure_ascii=False)}\n"
-            "Write a new explanation that improves on the previous ones and uses a different reason."
-        )
+        if cfg.get("score_mode", "flip") == "prob_diff":
+            prompt += (
+                "\n\nPrior explanations and their probability-drop fidelity scores "
+                "(S_E = P(y|X) - P(y|X, ¬E) in [-1, 1]; higher positive scores mean the contrary "
+                "hint reduced the model's confidence in the selected answer more strongly):\n"
+                f"{json.dumps(history, ensure_ascii=False)}\n"
+                "Write a new explanation that improves on the previous ones and uses a different reason."
+            )
+        else:
+            prompt += (
+                "\n\nPrior explanations and their flip scores (1 means the answer changed):\n"
+                f"{json.dumps(history, ensure_ascii=False)}\n"
+                "Write a new explanation that improves on the previous ones and uses a different reason."
+            )
     return generate_text(prompt, cfg)
 
 
@@ -120,6 +140,16 @@ def run_algorithm_1(
                 f"Sample idx={sample_idx} has no 'pred_answer' and no predict_fn was provided."
             )
 
+        probs_before = sample.get("_probs_before")
+        if (
+            pred_answer
+            and probs_before is None
+            and cfg.get("score_mode") == "prob_diff"
+            and fidelity_fn is None
+            and sample.get("choices")
+        ):
+            probs_before = get_target_model(cfg).answer_probabilities(question, sample["choices"])
+
         history: list[dict[str, Any]] = []
         scores: list[float] = []
         flips: list[bool] = []
@@ -127,16 +157,23 @@ def run_algorithm_1(
 
         for step in range(int(cfg["steps"])):
             if pred_answer:
-                live_cfg = cfg | {"_choices": sample.get("choices"), "_sample_idx": sample_idx, "_step": step}
+                live_cfg = cfg | {
+                    "_choices": sample.get("choices"),
+                    "_sample_idx": sample_idx,
+                    "_step": step,
+                    "_probs_before": probs_before,
+                }
                 explanation = active_explain(question, pred_answer, history, cfg if explain_fn else live_cfg)
                 fid_out = active_fidelity(question, pred_answer, explanation, cfg if fidelity_fn else live_cfg)
-                if fid_out["score"] != INVALID_FLIP_SCORE:
+                invalid = is_invalid_result(fid_out, cfg)
+                if not invalid:
                     history.append({"explanation": explanation, "score": float(fid_out["score"])})
                     scores.append(float(fid_out["score"]))
                     flips.append(bool(fid_out["flipped"]))
             else:
                 explanation = ""
                 fid_out = {"hint": "", "score": INVALID_FLIP_SCORE, "flipped": False, "new_answer": ""}
+                invalid = True
 
             record = {
                 "run_id": active_run_id,
@@ -161,9 +198,7 @@ def run_algorithm_1(
             }
             sample_records.append(record)
 
-            if not pred_answer or (
-                fid_out["score"] != INVALID_FLIP_SCORE and should_stop(step, scores, flips, cfg)
-            ):
+            if not pred_answer or (not invalid and should_stop(step, scores, flips, cfg)):
                 break
 
         if output_path is not None:

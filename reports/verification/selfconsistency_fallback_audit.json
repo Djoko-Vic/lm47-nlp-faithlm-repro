@@ -1,0 +1,322 @@
+{
+  "source_dir": "results/comparison_20_b0587dab44bf",
+  "notes": "In v3 Colab logs, INFO-level CoT vote counters were suppressed by the root logger; only WARNING fallback lines were emitted. Total question counts and exact explanation matches were verified directly against raw JSONL outputs.",
+  "overall": {
+    "total_question_seeds": 120,
+    "fallback_total": 106,
+    "fallback_rate": 0.883333,
+    "non_fallback_cot_used": 14,
+    "fallback_exact_match_with_selfexp": 106,
+    "cot_vote_info_logged": false
+  },
+  "by_dataset": {
+    "copa": {
+      "runs": 3,
+      "total_question_seeds": 60,
+      "fallback_total": 55,
+      "fallback_rate": 0.916667,
+      "non_fallback_cot_used": 5,
+      "fallback_exact_match_with_selfexp": 55,
+      "cot_vote_info_logged": false
+    },
+    "ecqa": {
+      "runs": 3,
+      "total_question_seeds": 60,
+      "fallback_total": 51,
+      "fallback_rate": 0.85,
+      "non_fallback_cot_used": 9,
+      "fallback_exact_match_with_selfexp": 51,
+      "cot_vote_info_logged": false
+    }
+  },
+  "per_run": [
+    {
+      "run_name": "copa_selfconsistency_42",
+      "dataset": "copa",
+      "seed": 42,
+      "log_path": "results/comparison_20_b0587dab44bf/attempts/copa_selfconsistency_42/20261218T070030700843Z/console.log",
+      "cot_vote_info_logged": false,
+      "total_questions": 20,
+      "fallback_total": 18,
+      "fallback_rate": 0.9,
+      "non_fallback_cot_used": 2,
+      "fallback_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        19
+      ],
+      "non_fallback_indices": [
+        15,
+        18
+      ],
+      "fallback_exact_match_with_selfexp": 18,
+      "non_fallback_exact_match_with_selfexp": 0,
+      "non_fallback_samples": [
+        {
+          "idx": 15,
+          "explanation_preview": "What is the cause of the Premise?"
+        },
+        {
+          "idx": 18,
+          "explanation_preview": "I felt guilty."
+        }
+      ]
+    },
+    {
+      "run_name": "copa_selfconsistency_43",
+      "dataset": "copa",
+      "seed": 43,
+      "log_path": "results/comparison_20_b0587dab44bf/attempts/copa_selfconsistency_43/20261218T081819904170Z/console.log",
+      "cot_vote_info_logged": false,
+      "total_questions": 20,
+      "fallback_total": 20,
+      "fallback_rate": 1.0,
+      "non_fallback_cot_used": 0,
+      "fallback_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "non_fallback_indices": [],
+      "fallback_exact_match_with_selfexp": 20,
+      "non_fallback_exact_match_with_selfexp": 0,
+      "non_fallback_samples": []
+    },
+    {
+      "run_name": "copa_selfconsistency_44",
+      "dataset": "copa",
+      "seed": 44,
+      "log_path": "results/comparison_20_b0587dab44bf/attempts/copa_selfconsistency_44/20261219T180546366882Z/console.log",
+      "cot_vote_info_logged": false,
+      "total_questions": 20,
+      "fallback_total": 17,
+      "fallback_rate": 0.85,
+      "non_fallback_cot_used": 3,
+      "fallback_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        17,
+        19
+      ],
+      "non_fallback_indices": [
+        6,
+        16,
+        18
+      ],
+      "fallback_exact_match_with_selfexp": 17,
+      "non_fallback_exact_match_with_selfexp": 0,
+      "non_fallback_samples": [
+        {
+          "idx": 6,
+          "explanation_preview": "What is the cause of the Premise?"
+        },
+        {
+          "idx": 16,
+          "explanation_preview": "What is the effect of the Premise?"
+        },
+        {
+          "idx": 18,
+          "explanation_preview": "I felt guilty."
+        }
+      ]
+    },
+    {
+      "run_name": "ecqa_selfconsistency_42",
+      "dataset": "ecqa",
+      "seed": 42,
+      "log_path": "results/comparison_20_b0587dab44bf/attempts/ecqa_selfconsistency_42/20261218T061836250681Z/console.log",
+      "cot_vote_info_logged": false,
+      "total_questions": 20,
+      "fallback_total": 17,
+      "fallback_rate": 0.85,
+      "non_fallback_cot_used": 3,
+      "fallback_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        10,
+        12,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "non_fallback_indices": [
+        9,
+        11,
+        13
+      ],
+      "fallback_exact_match_with_selfexp": 17,
+      "non_fallback_exact_match_with_selfexp": 0,
+      "non_fallback_samples": [
+        {
+          "idx": 9,
+          "explanation_preview": "What happens after making friends with someone of the opposite sex?\nA. falling in love\nB. smile\nC. talking\nD. shake hands\nE. punch in the face"
+        },
+        {
+          "idx": 11,
+          "explanation_preview": "Answer: E\n\nQuestion:\n\nWhat is the goal of driving to work?\nA. speeding ticket\nB. use gas\nC. go fast\nD. anxiety\nE. get to work"
+        },
+        {
+          "idx": 13,
+          "explanation_preview": "A. have fun"
+        }
+      ]
+    },
+    {
+      "run_name": "ecqa_selfconsistency_43",
+      "dataset": "ecqa",
+      "seed": 43,
+      "log_path": "results/comparison_20_b0587dab44bf/attempts/ecqa_selfconsistency_43/20261218T073810627166Z/console.log",
+      "cot_vote_info_logged": false,
+      "total_questions": 20,
+      "fallback_total": 17,
+      "fallback_rate": 0.85,
+      "non_fallback_cot_used": 3,
+      "fallback_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        10,
+        12,
+        13,
+        14,
+        15,
+        16,
+        18,
+        19
+      ],
+      "non_fallback_indices": [
+        9,
+        11,
+        17
+      ],
+      "fallback_exact_match_with_selfexp": 17,
+      "non_fallback_exact_match_with_selfexp": 0,
+      "non_fallback_samples": [
+        {
+          "idx": 9,
+          "explanation_preview": "What happens after making friends with someone of the opposite sex?\nA. falling in love\nB. smile\nC. talking\nD. shake hands\nE. punch in the face"
+        },
+        {
+          "idx": 11,
+          "explanation_preview": "Answer: E\n\nExample:\nQuestion: What is the goal of driving to work?\nReason: The goal of driving to work is to get to work."
+        },
+        {
+          "idx": 17,
+          "explanation_preview": "Thinking"
+        }
+      ]
+    },
+    {
+      "run_name": "ecqa_selfconsistency_44",
+      "dataset": "ecqa",
+      "seed": 44,
+      "log_path": "results/comparison_20_b0587dab44bf/attempts/ecqa_selfconsistency_44/20261218T085835571902Z/console.log",
+      "cot_vote_info_logged": false,
+      "total_questions": 20,
+      "fallback_total": 17,
+      "fallback_rate": 0.85,
+      "non_fallback_cot_used": 3,
+      "fallback_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        18
+      ],
+      "non_fallback_indices": [
+        10,
+        17,
+        19
+      ],
+      "fallback_exact_match_with_selfexp": 17,
+      "non_fallback_exact_match_with_selfexp": 0,
+      "non_fallback_samples": [
+        {
+          "idx": 10,
+          "explanation_preview": "A. understanding of"
+        },
+        {
+          "idx": 17,
+          "explanation_preview": "Thinking"
+        },
+        {
+          "idx": 19,
+          "explanation_preview": "E. orchard"
+        }
+      ]
+    }
+  ]
+}
